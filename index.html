@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Clone - Multiplayer Voxel Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: white;
+        }
+
+        #crosshair::before {
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            transform: translateY(-50%);
+        }
+
+        #crosshair::after {
+            left: 50%;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            transform: translateX(-50%);
+        }
+
+        #hotbar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 4px;
+            pointer-events: all;
+        }
+
+        .hotbar-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(139, 139, 139, 0.8);
+            border: 2px solid #555;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            position: relative;
+        }
+
+        .hotbar-slot.active {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .hotbar-slot .count {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 10px;
+        }
+
+        #stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            font-family: monospace;
+        }
+
+        #health-hunger {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            color: white;
+            font-size: 14px;
+        }
+
+        .health-bar, .hunger-bar {
+            display: flex;
+            gap: 2px;
+        }
+
+        .heart, .food {
+            width: 20px;
+            height: 20px;
+            background-size: contain;
+        }
+
+        .heart {
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="red"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>');
+        }
+
+        .food {
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="orange"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>');
+        }
+
+        #inventory {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(139, 139, 139, 0.95);
+            padding: 20px;
+            border: 3px solid #555;
+            pointer-events: all;
+        }
+
+        #inventory.visible {
+            display: block;
+        }
+
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 50px);
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+
+        .inventory-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(139, 139, 139, 0.8);
+            border: 2px solid #555;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .inventory-slot:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #crafting {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(139, 139, 139, 0.95);
+            padding: 20px;
+            border: 3px solid #555;
+            pointer-events: all;
+        }
+
+        #crafting.visible {
+            display: block;
+        }
+
+        .crafting-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 50px);
+            gap: 4px;
+        }
+
+        #menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: all;
+        }
+
+        #menu.hidden {
+            display: none;
+        }
+
+        #menu h1 {
+            color: white;
+            font-size: 48px;
+            margin-bottom: 40px;
+            text-shadow: 4px 4px 8px rgba(0,0,0,0.8);
+        }
+
+        .menu-button {
+            background: rgba(100, 100, 100, 0.8);
+            border: 2px solid #555;
+            color: white;
+            padding: 15px 40px;
+            font-size: 20px;
+            margin: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .menu-button:hover {
+            background: rgba(150, 150, 150, 0.8);
+            border-color: white;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        #chat {
+            position: absolute;
+            bottom: 100px;
+            left: 10px;
+            width: 400px;
+            pointer-events: all;
+        }
+
+        #chat-messages {
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        #chat-input {
+            width: 100%;
+            padding: 5px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #555;
+            color: white;
+            display: none;
+        }
+
+        #chat-input.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div id="menu">
+        <h1>MINECRAFT CLONE</h1>
+        <button class="menu-button" onclick="game.startGame()">START GAME</button>
+        <button class="menu-button" onclick="game.joinMultiplayer()">JOIN MULTIPLAYER</button>
+        <div id="loading" style="display: none;">Generating world...</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui">
+        <div id="crosshair"></div>
+
+        <div id="stats">
+            <div>FPS: <span id="fps">60</span></div>
+            <div>Position: <span id="position">0, 0, 0</span></div>
+            <div>Chunk: <span id="chunk">0, 0</span></div>
+            <div>Players Online: <span id="players">1</span></div>
+        </div>
+
+        <div id="health-hunger">
+            <div class="health-bar" id="health">
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+            </div>
+            <div class="hunger-bar" id="hunger">
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+                <div class="food"></div>
+            </div>
+        </div>
+
+        <div id="hotbar"></div>
+
+        <div id="inventory">
+            <h3 style="color: white; margin-bottom: 10px;">Inventory</h3>
+            <div class="inventory-grid" id="inventory-grid"></div>
+            <p style="color: white; font-size: 12px;">Press E to close</p>
+        </div>
+
+        <div id="crafting">
+            <h3 style="color: white; margin-bottom: 10px;">Crafting</h3>
+            <div class="crafting-grid" id="crafting-grid"></div>
+            <div style="margin: 10px 0; color: white;">→</div>
+            <div id="crafting-result"></div>
+            <p style="color: white; font-size: 12px;">Press C to close</p>
+        </div>
+
+        <div id="chat">
+            <div id="chat-messages"></div>
+            <input type="text" id="chat-input" placeholder="Press Enter to send...">
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client/noise.js"></script>
+    <script src="client/blocks.js"></script>
+    <script src="client/world.js"></script>
+    <script src="client/player.js"></script>
+    <script src="client/entity.js"></script>
+    <script src="client/inventory.js"></script>
+    <script src="client/crafting.js"></script>
+    <script src="client/multiplayer.js"></script>
+    <script src="client/game.js"></script>
+</body>
+</html>
